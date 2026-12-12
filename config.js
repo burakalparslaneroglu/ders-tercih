@@ -17,7 +17,7 @@ window.CONFIG = {
 
   /* Google Apps Script adresi (… /exec ile biter).
      Boşsa Gönder düğmesi çalışmaz. */
-  appsScriptUrl: "",
+  appsScriptUrl: "https://script.google.com/macros/s/AKfycbyzF6EETyi-EhOVMw24fBuj7a7lcb4ZgzcsRvW3oVqKcxLsbE7t7u7X1KIq60CJbfAf/exec",
 
   /* Öğretim üyeleri. Açılır listede bu adlar çıkar.
      Sheet sütun başlığı olarak da bu adlar yazılır. */
