@@ -157,6 +157,8 @@ function App() {
   const [toast,     setToast]     = useState(null);
   const [sending,   setSending]   = useState(false);
   const [sentAt,    setSentAt]    = useState(null);
+  const [other,     setOther]     = useState(false);
+  const [typed,     setTyped]     = useState("");
 
   /* Kişiye göre sıralanacak dersler (sabit atananlar hariç) */
   const rankable = useCallback((who) =>
@@ -177,8 +179,17 @@ function App() {
     if (view === "rank" && name) ls.save(name, selected.map(it => it.key));
   }, [selected, view, name]);
 
+  const trLow = (x) => x.toLocaleLowerCase("tr");
+  const typedName = clean(typed);
+  const typedError = !other ? "" :
+    !typedName ? "" :
+    !/^[\p{L}][\p{L}\s.'’-]*$/u.test(typedName) ? "Yalnızca harf kullanın." :
+    typedName.split(" ").length < 2 ? "Adınızı ve soyadınızı yazın." :
+    CFG.instructors.some(n => trLow(n) === trLow(typedName)) ? "Bu isim listede var. Listeden seçin." : "";
+  const startOk = other ? (typedName && !typedError) : !!name;
+
   const handleStart = () => {
-    if (!name) return;
+    if (!startOk) return;
     const all = rankable(name);
     const saved = ls.load(name);
     const selItems = saved ? saved.map(k => all.find(it => it.key === k)).filter(Boolean) : [];
@@ -274,11 +285,25 @@ function App() {
           </div>
         </div>
         <label style={{ display:"block", fontSize:13, fontWeight:600, color:"#374151", marginBottom:6 }}>Adınız Soyadınız</label>
-        <select id="who" className="start-input" value={name} onChange={e => setName(e.target.value)} style={{ marginBottom:14 }}>
+        <select id="who" className="start-input" value={other ? "__other__" : name}
+          onChange={e => {
+            const v = e.target.value;
+            if (v === "__other__") { setOther(true); setName(clean(typed)); }
+            else { setOther(false); setName(v); }
+          }} style={{ marginBottom:14 }}>
           <option value="">— Listeden seçin —</option>
           {CFG.instructors.map(n => <option key={n} value={n}>{n}</option>)}
+          <option value="__other__">Listede yok — adımı yazacağım</option>
         </select>
-        <button className="start-btn" onClick={handleStart} disabled={!name}>Başla →</button>
+        {other && (
+          <div style={{ marginBottom:14 }}>
+            <input id="typedname" className="start-input" placeholder="Adınızı ve soyadınızı yazın"
+              value={typed} onChange={e => { setTyped(e.target.value); setName(clean(e.target.value)); }}
+              onKeyDown={e => e.key === "Enter" && handleStart()} />
+            {typedError && <div id="typederr" style={{ color:"#dc2626", fontSize:12, marginTop:6 }}>{typedError}</div>}
+          </div>
+        )}
+        <button className="start-btn" onClick={handleStart} disabled={!startOk}>Başla →</button>
         <p style={{ textAlign:"center", fontSize:11.5, color:"#9ca3af", marginTop:18, lineHeight:1.5 }}>
           Tarayıcınız tercihinizi kaydeder.<br/>Yarıda bırakırsanız kaldığınız yerden devam edebilirsiniz.
         </p>
