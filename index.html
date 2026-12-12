@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>2026-2027 Güz Dönemi Ders Tercihleri</title>
+  <title>Ders Tercihleri</title>
+  <script src="config.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
@@ -89,59 +90,58 @@
       .panel  { min-height: 0; flex: 1 !important; }
       .panel-divider { display: none; }
     }
+      .grp { font-size:11px; font-weight:700; color:#6b7280; text-transform:uppercase; letter-spacing:.8px; margin:12px 4px 6px; }
+    .tag { font-size:10px; font-weight:700; background:#e0e7ff; color:#3730a3; border-radius:5px; padding:1px 6px; margin-left:6px; white-space:nowrap; }
+    .code { font-family:'DM Mono',monospace; font-size:11px; color:#6b7280; margin-right:6px; }
+    #cfgerr { display:none; margin:20px; padding:16px; background:#fee2e2; color:#991b1b; border-radius:10px; font-family:monospace; white-space:pre-wrap; }
   </style>
 </head>
 <body>
+<div id="cfgerr"></div>
 <div id="root"></div>
+<script>
+/* config.js kontrolü */
+(function(){
+  var C=window.CONFIG, e=[];
+  if(!C) e.push("config.js yüklenemedi veya içinde hata var.");
+  else{
+    if(!C.academicYear||!C.term) e.push("academicYear ve term gerekli.");
+    if(!Array.isArray(C.instructors)||!C.instructors.length) e.push("instructors boş.");
+    if(!Array.isArray(C.courses)||!C.courses.length) e.push("courses boş.");
+    else{
+      var seen={};
+      C.courses.forEach(function(c,i){
+        if(!c.code||!c.name) e.push("courses["+i+"]: code ve name gerekli.");
+        var k=(c.code||"").trim()+" "+(c.name||"").trim();
+        if(seen[k]) e.push("Aynı ders iki kez var: "+k); seen[k]=1;
+        if(c.fixedTo&&C.instructors.indexOf(c.fixedTo)<0) e.push("fixedTo listede yok: "+c.fixedTo);
+      });
+    }
+  }
+  if(e.length){ var d=document.getElementById("cfgerr"); d.style.display="block"; d.textContent="config.js HATASI\n\n- "+e.join("\n- "); window.__CFG_BAD=true; }
+})();
+</script>
 <script type="text/babel">
+if (!window.__CFG_BAD) {
 const { useState, useEffect, useCallback } = React;
+const CFG = window.CONFIG;
+const APPS_SCRIPT_URL = CFG.appsScriptUrl || "";
+const MIN = CFG.minSelections || 3;
+const SEM_ID   = `${CFG.academicYear}-${CFG.term}`;
+const SEM_TITLE = `${CFG.academicYear} Eğitim ve Öğretim Yılı ${CFG.term} Dönemi Ders Tercihleri`;
+document.title = SEM_TITLE;
 
-/* ── AYAR ────────────────────────────────────────────────────── */
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxVPxrjCEQWaMW4DwI7vdk06FjidrsLnWu_5ABH55ctjcwH7GXOtfQEbAJzAPvaab0/exec";  // Apps Script URL buraya
+const clean = s => String(s).replace(/\s+/g, " ").trim();
+const ALL_COURSES = CFG.courses.map(c => ({ ...c, code: clean(c.code), name: clean(c.name), key: clean(c.code) + " " + clean(c.name) }));
+const groupOrder = [...new Set(ALL_COURSES.map(c => c.group || ""))];
 
-/* ── Ders listesi ────────────────────────────────────────────── */
-const COURSES = [
-  // ── Lisans ──────────────────────────────────────────────────
-  "IKT101 MİKROEKONOMİNİN İLKELERİ",
-  "IKT103 GENEL MATEMATİK I",
-  "IKT201 MİKROEKONOMİ I",
-  "IKT203 MAKROEKONOMİ I",
-  "IKT205 MATEMATİKSEL İKTİSAT I",
-  "IKT207 İSTATİSTİK",
-  "AIS/3-4 SEÇMELİ DERS GRUBU 2. SINIF I",
-  "IKT301 PARA VE BANKA TEORİSİ",
-  "IKT303 ULUSLARARASI İKTİSAT I",
-  "IKT305 EKONOMETRİ I",
-  "AIS/5-6 SEÇMELİ DERS GRUBU 3. SINIF I",
-  "AIS/5-6 SEÇMELİ DERS GRUBU 3. SINIF II",
-  "AIS/5-6 SEÇMELİ DERS GRUBU 3. SINIF III",
-  "IKT401 TÜRKİYE EKONOMİSİ",
-  "IKT403 İKTİSADİ BÜYÜME VE KALKINMA",
-  "IKT405 İKTİSADİ DÜŞÜNCELER TARİHİ",
-  "AIS/7-8 SEÇMELİ DERS GRUBU 4. SINIF I",
-  "AIS/7-8 SEÇMELİ DERS GRUBU 4. SINIF II",
-  "AIS/7-8 SEÇMELİ DERS GRUBU 4. SINIF III",
-  // ── Servis ──────────────────────────────────────────────────
-  "IKT191 İKTİSADA GİRİŞ (İŞLETME SERVİS)",
-  "IKT193 INTRODUCTION TO ECONOMICS (YBS SERVİS)",
-  "IKT291 MİKRO İKTİSAT (İŞLETME SERVİS)",
-  "M2-IKT195 İKTİSAT I (HUKUK SERVİS)",
-  // ── Lisansüstü (YL + Doktora birlikte) ──────────────────────
-  "IKTT803 / IKT901 — MİKROEKONOMİ I (YL + Doktora)",
-  "IKTT805 / IKT903 — MAKROEKONOMİ I (YL + Doktora)",
-  "IKTT807 / IKT905 — EKONOMETRİK MODELLEME (YL + Doktora)",
-  "IKT DOKTORA SEÇMELİ",
-];
-const ALL = COURSES.map((name, id) => ({ id, name }));
-const N   = ALL.length;
-
-/* ── localStorage ───────────────────────────────────────────── */
 const ls = {
-  save : (n, sel) => { try { localStorage.setItem(`rank2:${n}`, JSON.stringify(sel)); } catch {} },
-  load : (n)      => { try { const r = localStorage.getItem(`rank2:${n}`); return r ? JSON.parse(r) : null; } catch { return null; } },
+  save : (n, sel) => { try { localStorage.setItem(`rank:${SEM_ID}:${n}`, JSON.stringify(sel)); } catch {} },
+  load : (n)      => { try { const r = localStorage.getItem(`rank:${SEM_ID}:${n}`); return r ? JSON.parse(r) : null; } catch { return null; } },
+  saveSent: (n, t) => { try { localStorage.setItem(`sent:${SEM_ID}:${n}`, t); } catch {} },
+  loadSent: (n)    => { try { return localStorage.getItem(`sent:${SEM_ID}:${n}`); } catch { return null; } },
 };
 
-/* ── Renk ───────────────────────────────────────────────────── */
 const color = (rank, total) => {
   const t = rank / total;
   if (t <= 0.33) return { bg:"#d1fae5", border:"#6ee7b7", text:"#065f46", badge:"#059669" };
@@ -149,126 +149,122 @@ const color = (rank, total) => {
   return               { bg:"#fee2e2", border:"#fca5a5", text:"#991b1b", badge:"#dc2626" };
 };
 
-/* ═══════════════════════════════════════════════════════════════
-   APP
-═══════════════════════════════════════════════════════════════ */
 function App() {
   const [view,      setView]      = useState("start");
   const [name,      setName]      = useState("");
-  const [available, setAvailable] = useState(ALL);
+  const [available, setAvailable] = useState([]);
   const [selected,  setSelected]  = useState([]);
   const [toast,     setToast]     = useState(null);
   const [sending,   setSending]   = useState(false);
+  const [sentAt,    setSentAt]    = useState(null);
 
-  /* toast */
-  const flash = useCallback((type, msg, ms = 2800) => {
+  /* Kişiye göre sıralanacak dersler (sabit atananlar hariç) */
+  const rankable = useCallback((who) =>
+    ALL_COURSES.map((c, id) => ({ ...c, id })).filter(c => !c.fixedTo), []);
+  const fixedAll = ALL_COURSES.filter(c => c.fixedTo);
+
+  const ALL = name ? rankable(name) : [];
+  const N = ALL.length;
+
+  const toastTimer = React.useRef(null);
+  const flash = useCallback((type, msg, ms = 3200) => {
     setToast({ type, msg });
-    setTimeout(() => setToast(null), ms);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), ms);
   }, []);
 
-  /* auto-save her seçimde */
   useEffect(() => {
-    if (view === "rank" && name) {
-      ls.save(name, selected.map(it => it.name));
-    }
+    if (view === "rank" && name) ls.save(name, selected.map(it => it.key));
   }, [selected, view, name]);
 
-  /* başlat */
   const handleStart = () => {
-    if (!name.trim()) return;
-    const saved = ls.load(name.trim());
-    if (saved && saved.length > 0) {
-      const selItems  = saved.map(n => ALL.find(it => it.name === n)).filter(Boolean);
-      const selIds    = new Set(selItems.map(it => it.id));
-      setSelected(selItems);
-      setAvailable(ALL.filter(it => !selIds.has(it.id)));
-      flash("info", `${selItems.length} tercih yüklendi, kaldığınız yerden devam edin ✓`);
-    } else {
-      setSelected([]); setAvailable(ALL);
-    }
+    if (!name) return;
+    const all = rankable(name);
+    const saved = ls.load(name);
+    const selItems = saved ? saved.map(k => all.find(it => it.key === k)).filter(Boolean) : [];
+    const ids = new Set(selItems.map(it => it.id));
+    setSelected(selItems);
+    setAvailable(all.filter(it => !ids.has(it.id)));
+    setSentAt(ls.loadSent(name));
+    if (selItems.length) flash("info", `${selItems.length} tercih yüklendi, kaldığınız yerden devam edin ✓`);
     setView("rank");
   };
 
-  /* seç → sağa taşı */
   const pick = useCallback((item) => {
     setAvailable(prev => prev.filter(it => it.id !== item.id));
     setSelected (prev => [...prev, item]);
   }, []);
-
-  /* kaldır → sola geri */
   const remove = useCallback((item) => {
     setSelected (prev => prev.filter(it => it.id !== item.id));
     setAvailable(prev => [...prev, item].sort((a, b) => a.id - b.id));
   }, []);
 
-  /* gönder */
   const handleSend = async () => {
-    if (selected.length < 3) { flash("error", "En az 3 ders seçin."); return; }
-    // Kalanları sona ekle (orijinal sırada)
+    if (selected.length < MIN) { flash("error", `En az ${MIN} ders seçin.`); return; }
     const full = [...selected, ...available];
-    setSelected(full);
-    setAvailable([]);
-    ls.save(name, full.map(it => it.name));
+    setSelected(full); setAvailable([]);
+    ls.save(name, full.map(it => it.key));
+    if (!APPS_SCRIPT_URL) { flash("error", "Sistem adresi tanımlı değil. Sıralama gönderilmedi.", 5000); return; }
 
-    if (!APPS_SCRIPT_URL) { flash("info", "Sıralama tamamlandı — Apps Script URL tanımlanmamış."); return; }
     setSending(true);
-    const order = full.map(it => it.name);
-    const url   = `${APPS_SCRIPT_URL}?name=${encodeURIComponent(name)}&data=${encodeURIComponent(JSON.stringify(order))}`;
-    try   { await fetch(url, { mode: "no-cors" }); }
-    catch {}
-    flash("success", "Google Sheet'e kaydedildi ✓");
+    const order = full.map(it => it.key);
+    const url = `${APPS_SCRIPT_URL}?name=${encodeURIComponent(name)}&sheet=${encodeURIComponent(`Tercihler ${CFG.academicYear} ${CFG.term}`)}&data=${encodeURIComponent(JSON.stringify(order))}`;
+    let state = "fail", detail = "";
+    try {
+      const r = await fetch(url);
+      const j = await r.json();
+      if (j.status === "ok" && j.written === order.length) state = "ok";
+      else { state = "fail"; detail = j.message || "Sunucu beklenmeyen yanıt verdi."; }
+    } catch (e1) {
+      try { await fetch(url, { mode: "no-cors" }); state = "unverified"; }
+      catch (e2) { state = "fail"; detail = "Ağ hatası."; }
+    }
     setSending(false);
+    const t = new Date().toLocaleString("tr-TR");
+    if (state === "ok") { ls.saveSent(name, t); setSentAt(t); flash("success", "Sıralamanız Google Sheet'e kaydedildi ✓", 5000); }
+    else if (state === "unverified") { ls.saveSent(name, t + " (doğrulanamadı)"); setSentAt(t + " (doğrulanamadı)"); flash("info", "Gönderildi, fakat sunucu yanıtı doğrulanamadı. Bölüm yöneticisine sorun.", 7000); }
+    else flash("error", "Gönderilemedi. " + detail + " Tekrar deneyin.", 7000);
   };
 
-  /* baştan başla */
   const handleReset = () => {
     if (!window.confirm("Tüm seçimler silinecek. Emin misiniz?")) return;
-    setSelected([]);
-    setAvailable(ALL);
+    setSelected([]); setAvailable(rankable(name));
     ls.save(name, []);
     flash("info", "Sıralama sıfırlandı");
   };
 
-  const pct    = selected.length / N;
-  const isDone    = selected.length === N;
-  const canSend   = selected.length >= 3;
+  const pct = N ? selected.length / N : 0;
+  const isDone = N > 0 && selected.length === N;
+  const canSend = selected.length >= MIN;
   const toastBg = { success:"#059669", error:"#dc2626", info:"#1e3a5f" };
 
-  /* ── START ────────────────────────────────────────────────── */
+  const Label = ({ item }) => (
+    <span style={{ fontSize:13, fontWeight:500, lineHeight:1.3 }}>
+      <span className="code">{item.code}</span>{item.name}
+      {item.tag && <span className="tag">{item.tag}</span>}
+    </span>
+  );
+
   if (view === "start") return (
-    <div style={{ display:"flex", alignItems:"center", justifyContent:"center",
-                  minHeight:"100vh", background:"#f0f2f5", padding:20 }}>
-      <div style={{ background:"white", borderRadius:16, padding:"36px 32px",
-                    boxShadow:"0 4px 24px rgba(0,0,0,.1)", maxWidth:440, width:"100%" }}>
-
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"center", minHeight:"100vh", background:"#f0f2f5", padding:20, overflowY:"auto" }}>
+      <div style={{ background:"white", borderRadius:16, padding:"36px 32px", boxShadow:"0 4px 24px rgba(0,0,0,.1)", maxWidth:460, width:"100%" }}>
         <div style={{ marginBottom:28 }}>
-          <div style={{ fontFamily:"'DM Mono', monospace", fontSize:11, fontWeight:500,
-                        color:"#059669", letterSpacing:2, textTransform:"uppercase", marginBottom:6 }}>
-            2026 – 2027 GÜZ DÖNEMİ
+          <div style={{ fontFamily:"'DM Mono', monospace", fontSize:11, fontWeight:500, color:"#059669", letterSpacing:2, textTransform:"uppercase", marginBottom:6 }}>
+            {CFG.academicYear} · {CFG.term} DÖNEMİ
           </div>
-
-          <h1 style={{ fontSize:22, fontWeight:700, color:"#1a2332", lineHeight:1.3, marginBottom:18 }}>
-            Eğitim ve Öğretim Yılı Güz Dönemi<br/>Ders Tercihleri
-          </h1>
-
-          {/* Kullanım kılavuzu */}
-          <div style={{ background:"#f8fafc", border:"1px solid #e5e7eb", borderRadius:12,
-                        padding:"16px 18px", marginBottom:20 }}>
-            <div style={{ fontSize:12, fontWeight:700, color:"#6b7280", textTransform:"uppercase",
-                          letterSpacing:.8, marginBottom:12 }}>
-              Nasıl Kullanılır?
-            </div>
+          <h1 style={{ fontSize:22, fontWeight:700, color:"#1a2332", lineHeight:1.3, marginBottom:18 }}>{SEM_TITLE}</h1>
+          <div style={{ background:"#f8fafc", border:"1px solid #e5e7eb", borderRadius:12, padding:"16px 18px", marginBottom:20 }}>
+            <div style={{ fontSize:12, fontWeight:700, color:"#6b7280", textTransform:"uppercase", letterSpacing:.8, marginBottom:12 }}>Nasıl Kullanılır?</div>
             {[
               ["🖱️", "Sol paneldeki derslere tıklayın", "En çok vermek istediğiniz dersten başlayarak tercih sıranızı oluşturun."],
-              ["✅", "En az 3 ders seçin", "3 ders seçtikten sonra Gönder butonu aktif hale gelir. Ancak, bütün dersleri sıralamanız tavsiye edilir."],
+              ["✅", `En az ${MIN} ders seçin`, `${MIN} ders seçtikten sonra Gönder butonu aktif hale gelir.`],
               ["🔄", "Seçilmeyen dersler otomatik tamamlanır", "Göndermeden önce soldaki kalan dersler sıralamanın sonuna otomatik eklenir."],
-              ["✕",  "Seçimi geri alabilirsiniz", "Sağ paneldeki herhangi bir dersin yanındaki ✕ ikonuna tıklayarak seçimi iptal edip sola geri gönderebilirsiniz."],
+              ["✕",  "Seçimi geri alabilirsiniz", "Sağ paneldeki bir dersin yanındaki ✕ ikonu seçimi iptal eder ve dersi sola geri gönderir."],
               ["↺",  "Baştan başlayabilirsiniz", "Üst bardaki Baştan Başla butonu tüm seçimleri sıfırlar."],
-              ["📤", "Gönder butonuna basmayı unutmayın", "Sıralama tamamlandıktan sonra mutlaka Gönder butonuna basın; aksi hâlde verileriniz sisteme ulaşmaz."],
+              ["📤", "Gönder butonuna basmayı unutmayın", "Yeşil “kaydedildi” mesajını görmeden sayfayı kapatmayın."],
             ].map(([icon, title, desc]) => (
               <div key={title} style={{ display:"flex", gap:10, marginBottom:10, alignItems:"flex-start" }}>
-                <div style={{ fontSize:15, width:22, flexShrink:0, textAlign:"center",
-                              marginTop:1 }}>{icon}</div>
+                <div style={{ fontSize:15, width:22, flexShrink:0, textAlign:"center", marginTop:1 }}>{icon}</div>
                 <div>
                   <div style={{ fontSize:13, fontWeight:600, color:"#1a2332", marginBottom:2 }}>{title}</div>
                   <div style={{ fontSize:12.5, color:"#6b7280", lineHeight:1.5 }}>{desc}</div>
@@ -277,188 +273,118 @@ function App() {
             ))}
           </div>
         </div>
-
-        <label style={{ display:"block", fontSize:13, fontWeight:600, color:"#374151", marginBottom:6 }}>
-          Adınız Soyadınız
-        </label>
-        <input
-          className="start-input"
-          value={name}
-          onChange={e => setName(e.target.value)}
-          onKeyDown={e => e.key === "Enter" && handleStart()}
-          placeholder="örn. Ahmet Yılmaz"
-          style={{ marginBottom:14 }}
-        />
-        <button className="start-btn" onClick={handleStart} disabled={!name.trim()}>
-          Başla →
-        </button>
-
+        <label style={{ display:"block", fontSize:13, fontWeight:600, color:"#374151", marginBottom:6 }}>Adınız Soyadınız</label>
+        <select id="who" className="start-input" value={name} onChange={e => setName(e.target.value)} style={{ marginBottom:14 }}>
+          <option value="">— Listeden seçin —</option>
+          {CFG.instructors.map(n => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <button className="start-btn" onClick={handleStart} disabled={!name}>Başla →</button>
         <p style={{ textAlign:"center", fontSize:11.5, color:"#9ca3af", marginTop:18, lineHeight:1.5 }}>
-          Tarayıcınız tercihinizi kaydeder.<br/>
-          Yarıda bırakırsanız kaldığınız yerden devam edebilirsiniz.
+          Tarayıcınız tercihinizi kaydeder.<br/>Yarıda bırakırsanız kaldığınız yerden devam edebilirsiniz.
         </p>
       </div>
     </div>
   );
 
-  /* ── RANK ─────────────────────────────────────────────────── */
+  const groupsAvail = groupOrder.filter(g => available.some(it => (it.group || "") === g));
+
   return (
     <div style={{ display:"flex", flexDirection:"column", height:"100vh", background:"#f0f2f5" }}>
-
-      {/* ── Üst bar ── */}
-      <div style={{ background:"#1a2332", color:"white", padding:"0 20px",
-                    display:"flex", alignItems:"center", justifyContent:"space-between",
-                    height:52, flexShrink:0, boxShadow:"0 2px 10px rgba(0,0,0,.2)" }}>
+      <div style={{ background:"#1a2332", color:"white", padding:"0 20px", display:"flex", alignItems:"center", justifyContent:"space-between", height:52, flexShrink:0, boxShadow:"0 2px 10px rgba(0,0,0,.2)" }}>
         <div style={{ display:"flex", alignItems:"center", gap:14 }}>
           <div>
-            <div style={{ fontSize:13, fontWeight:700, lineHeight:1.2 }}>2026–2027 Güz Dönemi<br/>Ders Tercihleri</div>
-            <div style={{ fontSize:11, opacity:.6, marginTop:-1 }}>{name}</div>
+            <div style={{ fontSize:13, fontWeight:700, lineHeight:1.2 }}>{CFG.academicYear} {CFG.term} Dönemi<br/>Ders Tercihleri</div>
+            <div style={{ fontSize:11, opacity:.6 }}>{name}</div>
           </div>
-          {/* İlerleme */}
           <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-            <div style={{ width:120, height:6, background:"rgba(255,255,255,.15)",
-                          borderRadius:99, overflow:"hidden" }}>
-              <div style={{ height:"100%", width:`${pct*100}%`,
-                            background: isDone ? "#10b981" : canSend ? "#f59e0b" : "#60a5fa",
-                            borderRadius:99, transition:"width .3s" }}/>
+            <div style={{ width:120, height:6, background:"rgba(255,255,255,.15)", borderRadius:99, overflow:"hidden" }}>
+              <div style={{ height:"100%", width:`${pct*100}%`, background: isDone ? "#10b981" : canSend ? "#f59e0b" : "#60a5fa", borderRadius:99, transition:"width .3s" }}/>
             </div>
-            <span style={{ fontSize:12, fontFamily:"'DM Mono',monospace",
-                           color: isDone ? "#10b981" : "rgba(255,255,255,.7)" }}>
-              {selected.length}/{N}
-            </span>
+            <span style={{ fontSize:12, fontFamily:"'DM Mono',monospace", color: isDone ? "#10b981" : "rgba(255,255,255,.7)" }}>{selected.length}/{N}</span>
           </div>
         </div>
         <div style={{ display:"flex", gap:6 }}>
-          <button onClick={handleReset}
-            style={{ background:"rgba(239,68,68,.15)", border:"1px solid rgba(239,68,68,.3)",
-                     color:"#fca5a5", borderRadius:7, padding:"5px 12px",
-                     cursor:"pointer", fontSize:12, fontWeight:500 }}>
-            ↺ Baştan Başla
-          </button>
-          <button onClick={() => setView("start")}
-            style={{ background:"rgba(255,255,255,.1)", border:"none", color:"rgba(255,255,255,.8)",
-                     borderRadius:7, padding:"5px 12px", cursor:"pointer", fontSize:12 }}>
-            ← Çıkış
-          </button>
+          <button onClick={handleReset} style={{ background:"rgba(239,68,68,.15)", border:"1px solid rgba(239,68,68,.3)", color:"#fca5a5", borderRadius:7, padding:"5px 12px", cursor:"pointer", fontSize:12, fontWeight:500 }}>↺ Baştan Başla</button>
+          <button onClick={() => setView("start")} style={{ background:"rgba(255,255,255,.1)", border:"none", color:"rgba(255,255,255,.8)", borderRadius:7, padding:"5px 12px", cursor:"pointer", fontSize:12 }}>← Çıkış</button>
         </div>
       </div>
 
-      {/* ── Toast ── */}
       {toast && (
-        <div style={{ position:"fixed", top:60, left:"50%", transform:"translateX(-50%)",
-                      background:toastBg[toast.type], color:"white",
-                      padding:"9px 20px", borderRadius:99, fontSize:13, fontWeight:600,
-                      zIndex:999, boxShadow:"0 4px 14px rgba(0,0,0,.2)", whiteSpace:"nowrap" }}>
+        <div style={{ position:"fixed", top:60, left:"50%", transform:"translateX(-50%)", background:toastBg[toast.type], color:"white", padding:"9px 20px", borderRadius:12, fontSize:13, fontWeight:600, zIndex:999, boxShadow:"0 4px 14px rgba(0,0,0,.2)", maxWidth:"92vw", textAlign:"center" }}>
           {toast.msg}
         </div>
       )}
 
-      {/* ── İki panel ── */}
-      <div className="panels" style={{ flex:1, display:"flex", overflow:"hidden", gap:0 }}>
+      {fixedAll.length > 0 && (
+        <div id="fixednote" style={{ background:"#eff6ff", borderBottom:"1px solid #bfdbfe", color:"#1e3a8a", fontSize:12.5, padding:"8px 20px", lineHeight:1.5 }}>
+          Önceden atanmış, sıralamaya girmeyen ders: {fixedAll.map(c => `${c.code} ${c.name} → ${c.fixedTo}`).join("; ")}.
+        </div>
+      )}
 
-        {/* ─ Sol: Seçilebilecekler ─ */}
-        <div className="panel" style={{ flex:1, display:"flex", flexDirection:"column",
-                                        background:"#f8fafc", overflow:"hidden",
-                                        borderRight:"1px solid #e5e7eb" }}>
-          <div style={{ padding:"11px 16px", borderBottom:"1px solid #e5e7eb",
-                        display:"flex", alignItems:"center", justifyContent:"space-between",
-                        flexShrink:0 }}>
-            <span style={{ fontSize:12, fontWeight:700, color:"#6b7280",
-                           textTransform:"uppercase", letterSpacing:.8 }}>
-              Seçilebilecekler
-            </span>
-            <span style={{ fontFamily:"'DM Mono',monospace", fontSize:12,
-                           color:"#059669", fontWeight:600 }}>
-              {available.length} ders
-            </span>
+      <div className="panels" style={{ flex:1, display:"flex", overflow:"hidden" }}>
+        <div className="panel" style={{ flex:1, display:"flex", flexDirection:"column", background:"#f8fafc", overflow:"hidden", borderRight:"1px solid #e5e7eb" }}>
+          <div style={{ padding:"11px 16px", borderBottom:"1px solid #e5e7eb", display:"flex", alignItems:"center", justifyContent:"space-between", flexShrink:0 }}>
+            <span style={{ fontSize:12, fontWeight:700, color:"#6b7280", textTransform:"uppercase", letterSpacing:.8 }}>Seçilebilecekler</span>
+            <span id="availcount" style={{ fontFamily:"'DM Mono',monospace", fontSize:12, color:"#059669", fontWeight:600 }}>{available.length} ders</span>
           </div>
-
-          <div style={{ flex:1, overflowY:"auto", padding:"10px 10px" }}>
+          <div style={{ flex:1, overflowY:"auto", padding:"4px 10px 10px" }}>
             {available.length === 0 ? (
               <div style={{ textAlign:"center", padding:"40px 20px", color:"#9ca3af" }}>
-                <div style={{ fontSize:32, marginBottom:8 }}>✓</div>
-                <div style={{ fontSize:13 }}>Tüm dersler seçildi</div>
+                <div style={{ fontSize:32, marginBottom:8 }}>✓</div><div style={{ fontSize:13 }}>Tüm dersler seçildi</div>
               </div>
-            ) : available.map(item => (
-              <div key={item.id} className="avail-card" onClick={() => pick(item)}>
-                <div className="add-icon">+</div>
-                <span style={{ fontSize:13, fontWeight:500, color:"#374151", lineHeight:1.3 }}>
-                  {item.name}
-                </span>
+            ) : groupsAvail.map(g => (
+              <div key={g}>
+                {g && <div className="grp">{g}</div>}
+                {available.filter(it => (it.group || "") === g).map(item => (
+                  <div key={item.id} className="avail-card" onClick={() => pick(item)}>
+                    <div className="add-icon">+</div>
+                    <Label item={item}/>
+                  </div>
+                ))}
               </div>
             ))}
           </div>
         </div>
 
-        {/* ─ Sağ: Sıralama ─ */}
-        <div className="panel" style={{ flex:1, display:"flex", flexDirection:"column",
-                                        background:"white", overflow:"hidden" }}>
-          <div style={{ padding:"11px 16px", borderBottom:"1px solid #e5e7eb",
-                        display:"flex", alignItems:"center", justifyContent:"space-between",
-                        flexShrink:0 }}>
-            <span style={{ fontSize:12, fontWeight:700, color:"#6b7280",
-                           textTransform:"uppercase", letterSpacing:.8 }}>
-              Sıralamanız
-            </span>
-            <span style={{ fontFamily:"'DM Mono',monospace", fontSize:12,
-                           color: isDone ? "#059669" : canSend ? "#d97706" : "#6b7280", fontWeight:600 }}>
+        <div className="panel" style={{ flex:1, display:"flex", flexDirection:"column", background:"white", overflow:"hidden" }}>
+          <div style={{ padding:"11px 16px", borderBottom:"1px solid #e5e7eb", display:"flex", alignItems:"center", justifyContent:"space-between", flexShrink:0 }}>
+            <span style={{ fontSize:12, fontWeight:700, color:"#6b7280", textTransform:"uppercase", letterSpacing:.8 }}>Sıralamanız</span>
+            <span style={{ fontFamily:"'DM Mono',monospace", fontSize:12, color: isDone ? "#059669" : canSend ? "#d97706" : "#6b7280", fontWeight:600 }}>
               {isDone ? "Tamamlandı ✓" : canSend ? `${selected.length} seçildi — gönderilebilir` : `${selected.length} / ${N}`}
             </span>
           </div>
-
-          <div style={{ flex:1, overflowY:"auto", padding:"10px 10px" }}>
+          <div style={{ flex:1, overflowY:"auto", padding:"10px" }}>
             {selected.length === 0 ? (
-              <div style={{ textAlign:"center", padding:"40px 20px", color:"#9ca3af", fontSize:13 }}>
-                ← Sol taraftan derslere tıklayın
-              </div>
+              <div style={{ textAlign:"center", padding:"40px 20px", color:"#9ca3af", fontSize:13 }}>← Sol taraftan derslere tıklayın</div>
             ) : selected.map((item, idx) => {
               const c = color(idx + 1, N);
               return (
-                <div key={item.id} className="rank-card"
-                  style={{ background:c.bg, border:`1.5px solid ${c.border}` }}>
-                  {/* Sıra numarası */}
-                  <div style={{ width:30, height:30, borderRadius:"50%", flexShrink:0,
-                                background:c.badge, color:"white",
-                                display:"flex", alignItems:"center", justifyContent:"center",
-                                fontFamily:"'DM Mono',monospace", fontWeight:500, fontSize:12 }}>
-                    {idx + 1}
-                  </div>
-                  <span style={{ flex:1, fontSize:13, fontWeight:500,
-                                 color:"#1a2332", lineHeight:1.3 }}>
-                    {item.name}
-                  </span>
-                  <button className="remove-btn" onClick={() => remove(item)}
-                    title="Kaldır (sola geri döner)">
-                    ✕
-                  </button>
+                <div key={item.id} className="rank-card" style={{ background:c.bg, border:`1.5px solid ${c.border}` }}>
+                  <div style={{ width:30, height:30, borderRadius:"50%", flexShrink:0, background:c.badge, color:"white", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"'DM Mono',monospace", fontWeight:500, fontSize:12 }}>{idx + 1}</div>
+                  <div style={{ flex:1, color:"#1a2332" }}><Label item={item}/></div>
+                  <button className="remove-btn" onClick={() => remove(item)} title="Kaldır (sola geri döner)">✕</button>
                 </div>
               );
             })}
           </div>
-
-          {/* Gönder butonu */}
-          <div style={{ padding:"10px 10px", borderTop:"1px solid #e5e7eb", flexShrink:0 }}>
+          <div style={{ padding:"10px", borderTop:"1px solid #e5e7eb", flexShrink:0 }}>
+            {sentAt && <div id="sentinfo" style={{ fontSize:11.5, color:"#6b7280", textAlign:"center", marginBottom:6 }}>Son gönderim: {sentAt}</div>}
             {canSend ? (
               <button className="send-btn ready" onClick={handleSend} disabled={sending}>
-                {sending ? "Gönderiliyor…"
-                  : isDone ? "📤 Gönder"
-                  : `📤 Gönder  (${N - selected.length} ders otomatik sıralanır)`}
+                {sending ? "Gönderiliyor…" : isDone ? "📤 Gönder" : `📤 Gönder  (${N - selected.length} ders otomatik sıralanır)`}
               </button>
             ) : (
-              <button className="send-btn" disabled>
-                En az 3 ders seçin ({selected.length}/3)
-              </button>
+              <button className="send-btn" disabled>En az {MIN} ders seçin ({selected.length}/{MIN})</button>
             )}
           </div>
         </div>
-
-      </div>{/* /panels */}
-
+      </div>
     </div>
   );
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+}
 </script>
 </body>
 </html>
